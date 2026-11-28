@@ -9,7 +9,9 @@
 using Phumla_Kamnandi_GRP_12.Business.Entities;
 using Phumla_Kamnandi_GRP_12.Business.Enums;
 using Phumla_Kamnandi_GRP_12.Business.Interfaces;
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -19,10 +21,14 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
     {
         private readonly EmployeeRepositoryInterface _employeeRepository;
         private const string ADMIN_CODE = "INF2011S"; 
+        private const string PasswordHashPrefix = "pbkdf2-sha256";
+        private const int PasswordHashIterations = 210000;
+        private const int PasswordSaltSize = 16;
+        private const int PasswordHashSize = 32;
 
         public EmployeeService(EmployeeRepositoryInterface employeeRepo)
         {
-            _employeeRepository = employeeRepo;
+            _employeeRepository = employeeRepo ?? throw new ArgumentNullException(nameof(employeeRepo));
         }
 
         /// <summary>
@@ -41,6 +47,9 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
         /// <returns></returns>
         public Employee RegisterEmployee(string firstName, string lastName, string email,string phone, string password, EmployeeRole role, string createdByEmployeeId)
         {
+            if (string.IsNullOrWhiteSpace(password))
+                return null;
+
             // 1
             if (_employeeRepository.EmailExists(email))
             {
@@ -75,9 +84,14 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
                 return null;
             }
 
-            string passwordHash = HashPassword(password);
-            if (employee.PasswordHash == passwordHash)
+            bool needsUpgrade;
+            if (VerifyPassword(employee.PasswordHash, password, out needsUpgrade))
             {
+                if (needsUpgrade)
+                {
+                    employee.UpdatePassword(HashPassword(password));
+                    _employeeRepository.Update(employee);
+                }
                 return employee;
             }
 
@@ -101,6 +115,9 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
 
         public bool UpdateEmployeePassword(string employeeId, string oldPassword, string newPassword)
         {
+            if (string.IsNullOrWhiteSpace(newPassword))
+                return false;
+
             var employee = _employeeRepository.GetById(employeeId);
             if (employee == null)
             {
@@ -108,8 +125,8 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
             }
 
             // Verify old password
-            string oldPasswordHash = HashPassword(oldPassword);
-            if (employee.PasswordHash != oldPasswordHash)
+            bool needsUpgrade;
+            if (!VerifyPassword(employee.PasswordHash, oldPassword, out needsUpgrade))
             {
                 return false;
             }
@@ -197,16 +214,91 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
        /// <returns></returns>
         private string HashPassword(string password)
         {
-            using (SHA256 sha256 = SHA256.Create())
+            if (string.IsNullOrEmpty(password))
+                throw new ArgumentException("Password is required", nameof(password));
+
+            byte[] salt = new byte[PasswordSaltSize];
+            using (var random = RandomNumberGenerator.Create())
             {
-                byte[] bytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(password));
-                StringBuilder builder = new StringBuilder();
-                foreach (byte b in bytes)
-                {
-                    builder.Append(b.ToString("x2"));
-                }
-                return builder.ToString();
+                random.GetBytes(salt);
             }
+
+            byte[] hash = DerivePasswordHash(password, salt, PasswordHashIterations);
+            return string.Join("$", PasswordHashPrefix, PasswordHashIterations.ToString(CultureInfo.InvariantCulture),
+                Convert.ToBase64String(salt), Convert.ToBase64String(hash));
+        }
+
+        private bool VerifyPassword(string storedHash, string password, out bool needsUpgrade)
+        {
+            needsUpgrade = false;
+            if (string.IsNullOrEmpty(storedHash) || string.IsNullOrEmpty(password))
+                return false;
+
+            if (storedHash.StartsWith(PasswordHashPrefix + "$", StringComparison.Ordinal))
+            {
+                string[] parts = storedHash.Split('$');
+                int iterations;
+                if (parts.Length != 4 ||
+                    !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out iterations) ||
+                    iterations < 10000 || iterations > 1000000)
+                    return false;
+
+                try
+                {
+                    byte[] salt = Convert.FromBase64String(parts[2]);
+                    byte[] expectedHash = Convert.FromBase64String(parts[3]);
+                    if (salt.Length != PasswordSaltSize || expectedHash.Length != PasswordHashSize)
+                        return false;
+
+                    byte[] actualHash = DerivePasswordHash(password, salt, iterations);
+                    return FixedTimeEquals(actualHash, expectedHash);
+                }
+                catch (FormatException)
+                {
+                    return false;
+                }
+            }
+
+            // Older accounts use an unsalted SHA-256 digest. Verify it once, then upgrade it at sign-in.
+            if (storedHash.Length != 64)
+                return false;
+
+            byte[] legacyHash = new byte[PasswordHashSize];
+            for (int index = 0; index < legacyHash.Length; index++)
+            {
+                byte value;
+                if (!byte.TryParse(storedHash.Substring(index * 2, 2), NumberStyles.HexNumber,
+                    CultureInfo.InvariantCulture, out value))
+                    return false;
+                legacyHash[index] = value;
+            }
+
+            byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
+            byte[] calculatedHash;
+            using (SHA256 sha256 = SHA256.Create())
+                calculatedHash = sha256.ComputeHash(passwordBytes);
+
+            bool verified = FixedTimeEquals(calculatedHash, legacyHash);
+            needsUpgrade = verified;
+            return verified;
+        }
+
+        private static byte[] DerivePasswordHash(string password, byte[] salt, int iterations)
+        {
+            using (var derivation = new Rfc2898DeriveBytes(password, salt, iterations, HashAlgorithmName.SHA256))
+                return derivation.GetBytes(PasswordHashSize);
+        }
+
+        private static bool FixedTimeEquals(byte[] left, byte[] right)
+        {
+            if (left == null || right == null || left.Length != right.Length)
+                return false;
+
+            int difference = 0;
+            for (int index = 0; index < left.Length; index++)
+                difference |= left[index] ^ right[index];
+
+            return difference == 0;
         }
     }
 }

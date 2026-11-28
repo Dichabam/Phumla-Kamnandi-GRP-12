@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en-ZA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17332d">
+  <meta name="description" content="A browser-based demo of the Phumla Kamnandi hotel booking manager.">
+  <title>Phumla Kamnandi | Hotel Manager Demo</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#overview" aria-label="Phumla Kamnandi home">
+        <span class="brand-mark" aria-hidden="true">PK</span>
+        <span class="brand-copy"><strong>Phumla Kamnandi</strong><small>HOTEL MANAGER</small></span>
+      </a>
+
+      <p class="nav-caption">WORKSPACE</p>
+      <nav class="primary-nav">
+        <button class="nav-link is-active" type="button" data-page="overview" aria-current="page">
+          <span class="nav-icon" aria-hidden="true">⌂</span><span>Overview</span>
+        </button>
+        <button class="nav-link" type="button" data-page="bookings">
+          <span class="nav-icon" aria-hidden="true">▤</span><span>Bookings</span><span class="nav-count" id="navBookingCount">0</span>
+        </button>
+        <button class="nav-link" type="button" data-page="rooms">
+          <span class="nav-icon" aria-hidden="true">▦</span><span>Rooms</span>
+        </button>
+        <button class="nav-link" type="button" data-page="reports">
+          <span class="nav-icon" aria-hidden="true">▥</span><span>Reports</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-note">
+        <span class="live-dot" aria-hidden="true"></span>
+        <div><strong>Demo workspace</strong><small>Sample data on this device</small><button class="reset-button" id="resetDemo" type="button">Restore sample data</button></div>
+      </div>
+      <div class="sidebar-footer">PHUMLA KAMNANDI · SOUTH AFRICA</div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-context"><span class="eyebrow">HOSPITALITY, MADE SIMPLE</span><span class="topbar-date" id="topbarDate"></span></div>
+        <div class="topbar-actions">
+          <button class="icon-button" id="fullscreenButton" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4M16 4h4v4M20 16v4h-4M4 16v4h4" /></svg>
+          </button>
+          <div class="profile-chip"><span class="avatar">PK</span><span class="profile-name">Property team</span></div>
+        </div>
+      </header>
+
+      <section class="page is-visible" id="page-overview" aria-labelledby="overviewTitle">
+        <div class="page-heading">
+          <div><span class="eyebrow">YOUR PROPERTY AT A GLANCE</span><h1 id="overviewTitle">A warm welcome back</h1><p>Here’s what’s happening at your hotel today.</p></div>
+          <button class="button button-primary" type="button" data-open-booking>
+            <span class="plus" aria-hidden="true">+</span> New booking
+          </button>
+        </div>
+
+        <section class="welcome-card" aria-label="Hotel welcome">
+          <div class="welcome-copy">
+            <span class="welcome-kicker">PHUMLA KAMNANDI HOTELS</span>
+            <h2>Make every stay<br>feel like coming home.</h2>
+            <p>Keep your rooms, arrivals and guest details in one calm, clear place.</p>
+            <button class="text-button" type="button" data-go-page="bookings">View all bookings <span aria-hidden="true">→</span></button>
+          </div>
+          <div class="welcome-art" aria-hidden="true">
+            <div class="sun"></div><div class="hill hill-back"></div><div class="hill hill-front"></div>
+            <div class="art-label"><span class="live-dot"></span> Your guesthouse, in good order</div>
+          </div>
+        </section>
+
+        <section class="stats-grid" id="overviewStats" aria-label="Today's summary"></section>
+
+        <div class="overview-grid">
+          <section class="surface upcoming-panel" aria-labelledby="arrivalsTitle">
+            <div class="section-heading"><div><span class="eyebrow">THE NEXT FEW DAYS</span><h2 id="arrivalsTitle">Upcoming arrivals</h2></div><button class="quiet-link" type="button" data-go-page="bookings">See bookings <span aria-hidden="true">→</span></button></div>
+            <div class="arrival-list" id="arrivalList"></div>
+          </section>
+
+          <section class="surface occupancy-panel" aria-labelledby="occupancyTitle">
+            <div class="section-heading"><div><span class="eyebrow">ROOMS RESERVED</span><h2 id="occupancyTitle">Coming week</h2></div><span class="soft-badge">7 days</span></div>
+            <div class="occupancy-total"><strong id="weekOccupancyValue">0%</strong><span>average occupancy</span></div>
+            <div class="week-chart" id="weekChart" role="img" aria-label="Room occupancy for the coming week"></div>
+            <div class="chart-legend"><span><i class="legend-dot"></i> Reserved rooms</span><span><i class="legend-dot legend-dot-muted"></i> Available rooms</span></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page" id="page-bookings" aria-labelledby="bookingsTitle" hidden>
+        <div class="page-heading">
+          <div><span class="eyebrow">GUEST STAYS</span><h1 id="bookingsTitle">Bookings</h1><p>Find a reservation or add a new stay.</p></div>
+          <button class="button button-primary" type="button" data-open-booking><span class="plus" aria-hidden="true">+</span> New booking</button>
+        </div>
+        <section class="surface booking-table-panel">
+          <div class="table-toolbar">
+            <label class="search-field"><span class="search-icon" aria-hidden="true">⌕</span><input id="bookingSearch" type="search" placeholder="Search guest or reference" autocomplete="off"><span class="sr-only">Search bookings</span></label>
+            <label class="filter-field"><span class="sr-only">Filter by booking status</span><select id="statusFilter"><option value="all">All bookings</option><option value="Confirmed">Confirmed</option><option value="Unconfirmed">Awaiting deposit</option><option value="Cancelled">Cancelled</option></select></label>
+          </div>
+          <div class="table-scroll">
+            <table class="booking-table">
+              <thead><tr><th>GUEST</th><th>STAY</th><th>ROOM</th><th>GUESTS</th><th>AMOUNT</th><th>STATUS</th><th><span class="sr-only">Actions</span></th></tr></thead>
+              <tbody id="bookingRows"></tbody>
+            </table>
+            <div class="empty-state" id="emptyBookings" hidden><span class="empty-icon">⌕</span><strong>No bookings found</strong><p>Try another search, or create a new booking.</p><button class="button button-outline" type="button" data-open-booking>New booking</button></div>
+          </div>
+          <div class="table-footnote"><span id="bookingCountLabel">0 bookings</span><span>Demo records are saved in this browser only.</span></div>
+        </section>
+      </section>
+
+      <section class="page" id="page-rooms" aria-labelledby="roomsTitle" hidden>
+        <div class="page-heading">
+          <div><span class="eyebrow">YOUR HOUSE, AT A GLANCE</span><h1 id="roomsTitle">Rooms</h1><p>See which rooms are occupied, arriving soon, or ready.</p></div>
+          <div class="room-summary" id="roomSummary"></div>
+        </div>
+        <div class="room-grid" id="roomGrid"></div>
+      </section>
+
+      <section class="page" id="page-reports" aria-labelledby="reportsTitle" hidden>
+        <div class="page-heading">
+          <div><span class="eyebrow">A SIMPLE PICTURE</span><h1 id="reportsTitle">Reports</h1><p>Booking and occupancy snapshots from your demo stays.</p></div>
+          <span class="soft-badge report-period">Sample overview</span>
+        </div>
+        <div class="report-grid" id="reportStats"></div>
+        <section class="surface report-panel"><div class="section-heading"><div><span class="eyebrow">ROOM NIGHTS</span><h2>Occupancy over the next week</h2></div></div><div class="report-chart" id="reportChart"></div></section>
+        <p class="demo-disclaimer">These figures come from sample bookings stored in this browser. They are not connected to the desktop database.</p>
+      </section>
+
+      <footer class="page-footer"><span>Phumla Kamnandi · Hotel booking manager</span><span><span class="live-dot"></span> Browser demo · sample information</span></footer>
+    </main>
+  </div>
+
+  <div class="booking-backdrop" id="bookingBackdrop" hidden>
+    <section class="booking-window" id="bookingWindow" role="dialog" aria-modal="true" aria-labelledby="formTitle" tabindex="-1">
+      <header class="window-bar">
+        <div class="window-heading"><span class="window-mark" aria-hidden="true">PK</span><div><strong id="formTitle">Create a booking</strong><small>Guest stay details</small></div></div>
+        <div class="window-controls">
+          <button class="window-control" type="button" id="minimizeForm" aria-label="Minimise booking form" title="Minimise">−</button>
+          <button class="window-control" type="button" id="expandForm" aria-label="Enter fullscreen" title="Enter fullscreen">□</button>
+          <button class="window-control window-close" type="button" id="closeForm" aria-label="Close booking form" title="Close">×</button>
+        </div>
+      </header>
+      <form id="bookingForm" class="booking-form">
+        <input type="hidden" id="bookingReference">
+        <div class="form-intro"><span class="eyebrow">A GOOD STAY STARTS HERE</span><h2 id="formHeading">New guest reservation</h2><p>Add the guest and stay details below. The amount updates as you plan.</p></div>
+        <div class="form-fields">
+          <label class="form-field"><span>Guest name</span><input id="guestName" name="guestName" required maxlength="80" placeholder="e.g. Lerato Maseko" autocomplete="name"></label>
+          <label class="form-field"><span>Email address</span><input id="guestEmail" name="guestEmail" type="email" required maxlength="120" placeholder="guest@example.com" autocomplete="email"></label>
+          <div class="field-row">
+            <label class="form-field"><span>Check-in</span><input id="checkIn" name="checkIn" type="date" required></label>
+            <label class="form-field"><span>Check-out</span><input id="checkOut" name="checkOut" type="date" required></label>
+          </div>
+          <div class="field-row">
+            <label class="form-field"><span>Room</span><select id="roomNumber" name="roomNumber" required></select></label>
+            <label class="form-field"><span>Adults</span><input id="adultCount" name="adultCount" type="number" min="1" max="4" value="2" required></label>
+            <label class="form-field"><span>Children</span><input id="childCount" name="childCount" type="number" min="0" max="3" value="0" required></label>
+          </div>
+          <label class="check-field"><input id="singleOccupancy" type="checkbox"><span>Single occupancy supplement</span><small>50% room supplement</small></label>
+          <label class="form-field"><span>Special request <small>Optional</small></span><textarea id="specialRequests" name="specialRequests" rows="3" maxlength="300" placeholder="Anything that would make the stay more comfortable?"></textarea></label>
+        </div>
+        <aside class="price-summary" aria-live="polite">
+          <div><span>Stay length</span><strong id="nightCount">—</strong></div>
+          <div><span>Estimated total</span><strong id="estimatedTotal">R0.00</strong></div>
+          <div class="deposit-line"><span>Deposit due (10%)</span><strong id="estimatedDeposit">R0.00</strong></div>
+          <p>Demo pricing follows the seasonal rates in the desktop project.</p>
+        </aside>
+        <div class="form-error" id="formError" role="alert" hidden></div>
+        <div class="form-actions"><button class="button button-quiet" type="button" id="cancelForm">Cancel</button><button class="button button-primary" type="submit" id="saveBooking">Save booking <span aria-hidden="true">→</span></button></div>
+      </form>
+    </section>
+  </div>
+
+  <button class="minimized-form" id="restoreForm" type="button" hidden><span class="mini-icon">PK</span><span><strong>Booking form</strong><small>Click to restore</small></span><span class="restore-arrow" aria-hidden="true">↑</span></button>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

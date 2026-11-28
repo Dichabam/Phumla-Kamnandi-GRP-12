@@ -20,6 +20,8 @@ namespace Phumla_Kamnandi_GRP_12.Business.Interfaces
         bool UpdateGuestCreditCard(string guestId, string lastFourDigits);
         List<Booking> GetGuestBookings(string guestId);
         bool UpdateGuestContactInfo(string guestId, string email, string phone, string address);
+        bool UpdateGuestDetails(string guestId, string firstName, string lastName, string email,
+            string phone, string address, string idNumber);
         bool CheckAndUpdateGuestStanding(string guestId);
 
         bool ValidateID(string idnum);

@@ -99,7 +99,6 @@
             this.WelcomLabel.Size = new System.Drawing.Size(172, 19);
             this.WelcomLabel.TabIndex = 1;
             this.WelcomLabel.Text = "WELCOME BACK, USER 1";
-            this.WelcomLabel.Click += new System.EventHandler(this.WelcomLabel_Click);
             // 
             // SidePanelDSHB
             // 
@@ -130,7 +129,6 @@
             this.lblTitle.Size = new System.Drawing.Size(120, 45);
             this.lblTitle.TabIndex = 13;
             this.lblTitle.Text = "HOME";
-            this.lblTitle.Click += new System.EventHandler(this.lblTitle_Click);
             // 
             // SearchBox
             // 
@@ -153,16 +151,17 @@
             this.SearchBox.PlaceholderText = "Search";
             this.SearchBox.SelectedText = "";
             this.SearchBox.Size = new System.Drawing.Size(421, 44);
+            this.SearchBox.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
             this.SearchBox.TabIndex = 14;
             // 
             // PnlFormLoader
             // 
-            this.PnlFormLoader.Dock = System.Windows.Forms.DockStyle.Bottom;
+            this.PnlFormLoader.Dock = System.Windows.Forms.DockStyle.None;
             this.PnlFormLoader.Location = new System.Drawing.Point(297, 68);
             this.PnlFormLoader.Name = "PnlFormLoader";
             this.PnlFormLoader.Size = new System.Drawing.Size(954, 709);
+            this.PnlFormLoader.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             this.PnlFormLoader.TabIndex = 16;
-            this.PnlFormLoader.Paint += new System.Windows.Forms.PaintEventHandler(this.PnlFormLoader_Paint);
             // 
             // exitButton
             // 
@@ -180,6 +179,7 @@
             this.exitButton.Name = "exitButton";
             this.exitButton.ShadowDecoration.Mode = Guna.UI2.WinForms.Enums.ShadowMode.Circle;
             this.exitButton.Size = new System.Drawing.Size(75, 49);
+            this.exitButton.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
             this.exitButton.TabIndex = 15;
             this.exitButton.Click += new System.EventHandler(this.exitButton_Click);
             // 
@@ -198,6 +198,7 @@
             this.LogoutButton.Location = new System.Drawing.Point(54, 646);
             this.LogoutButton.Name = "LogoutButton";
             this.LogoutButton.Size = new System.Drawing.Size(180, 45);
+            this.LogoutButton.Anchor = System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
             this.LogoutButton.TabIndex = 2;
             this.LogoutButton.Text = "Logout";
             this.LogoutButton.UseTransparentBackground = true;
@@ -355,17 +356,20 @@
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(46)))), ((int)(((byte)(51)))), ((int)(((byte)(73)))));
             this.ClientSize = new System.Drawing.Size(1251, 777);
+            this.MinimumSize = new System.Drawing.Size(1000, 650);
             this.Controls.Add(this.PnlFormLoader);
             this.Controls.Add(this.exitButton);
             this.Controls.Add(this.SearchBox);
             this.Controls.Add(this.lblTitle);
             this.Controls.Add(this.PnlNav);
             this.Controls.Add(this.SidePanelDSHB);
-            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
+            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.Sizable;
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
+            this.MaximizeBox = true;
+            this.MinimizeBox = true;
             this.Name = "Dashboard";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "-";
+            this.Text = "Phumla Kamnandi | Hotel Management";
             this.SidePanel2.ResumeLayout(false);
             this.SidePanel2.PerformLayout();
             this.SidePanelDSHB.ResumeLayout(false);

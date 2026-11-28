@@ -12,6 +12,7 @@ using Phumla_Kamnandi_GRP_12.Business.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Mail;
 
 namespace Phumla_Kamnandi_GRP_12.Business.Services
 {
@@ -87,6 +88,41 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
             if (guest == null) return false;
 
             guest.UpdateContactInfo(email, phone, address);
+            _guestRepository.Update(guest);
+            return true;
+        }
+
+        public bool UpdateGuestDetails(string guestId, string firstName, string lastName, string email,
+            string phone, string address, string idNumber)
+        {
+            if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName) ||
+                string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(phone) ||
+                string.IsNullOrWhiteSpace(address))
+                return false;
+
+            try
+            {
+                if (new MailAddress(email.Trim()).Address != email.Trim())
+                    return false;
+            }
+            catch (FormatException)
+            {
+                return false;
+            }
+
+            var guest = _guestRepository.GetById(guestId);
+            if (guest == null)
+                return false;
+
+            var guestWithEmail = _guestRepository.GetByEmail(email.Trim());
+            if (guestWithEmail != null && guestWithEmail.GuestId != guestId)
+                return false;
+
+            guest.UpdateName(firstName.Trim(), lastName.Trim());
+            guest.UpdateContactInfo(email.Trim(), phone.Trim(), address.Trim());
+            if (!string.IsNullOrWhiteSpace(idNumber))
+                guest.IdNum = idNumber.Trim();
+
             _guestRepository.Update(guest);
             return true;
         }

@@ -1,88 +1,34 @@
-# Phumla Kamnandi Hotel Management System (Group 12)
+# Phumla Kamnandi Hotel Management System
 
-A comprehensive Windows Forms application designed to manage hotel operations for **Phumla Kamnandi Hotels**. This system streamlines the booking process, guest management, and reporting for hotel staff and administrators.
+Group 12's hotel booking project includes the original Windows desktop application and a separate browser demo.
 
-##  Table of Contents
-- [About the Project](#about-the-project)
-- [Features](#features)
-- [Technologies Used](#technologies-used)
-- [Getting Started](#getting-started)
-- [Team Members](#team-members)
+## Desktop application
 
-##  About the Project
-The **Phumla Kamnandi Hotel Management System** allows hotel staff to efficiently manage room reservations and guest details. It prevents booking conflicts, calculates costs automatically (including seasonal rates), and generates essential business reports. The application features a role-based login system, separating standard employee functions from administrative tasks.
+The desktop app is a Windows Forms application using a local SQL Server database. It includes booking, guest, room, employee, and reporting screens, with room availability checks and seasonal pricing.
 
-##  Features
+To open it, use Visual Studio to open the Phumla Kamnandi GRP-12.sln solution, restore the NuGet packages, confirm the SQL Server LocalDB setup and connection string in App.config, then run the solution. The database file may need to be available locally.
 
-### Booking Management
-* **Create Bookings**: Check room availability in real-time and create new reservations.
-* **Modify/Cancel**: Change dates or cancel existing bookings with automatic penalty calculations.
-* **Validation**: Prevents double-booking and validates check-in/check-out dates.
-* **Confirmation**: Generates booking confirmation letters automatically.
+## Browser demo
 
-###  Guest Services
-* **Guest Profiles**: Create and maintain guest records with contact details.
-* **History**: View booking history for returning guests.
-* **Credit Card Verification**: Securely capture payment details for deposits.
+The static demo is in the docs folder. Open docs/index.html in a browser to use it locally. It adapts to desktop and mobile screens and needs no server or package installation.
 
-###  Room Operations
-* **Availability Checker**: Visual dashboard to see occupied and available rooms.
-* **Room Types**: Support for various room configurations and occupancy limits.
+The demo includes an overview, searchable bookings, room availability, reports, booking creation and editing, date and room conflict checks, and seasonal price estimates. The booking form can be minimised and restored, or expanded to fill the screen. The app also has a fullscreen control.
 
-###  Reports & Analytics
-* **Occupancy Report**: View daily occupancy rates to track hotel performance.
-* **Revenue Report**: Generate financial reports to monitor income.
+The browser demo is separate from the desktop database. It uses fictional sample data and saves changes in the current browser only. “Record deposit” is a demo action and does not process a payment. Use “Restore sample data” to reset the demo.
 
-###  Security & Admin
-* **Authentication**: Secure login screen for employees.
-* **Role-Based Access**: 
-    * *Employees*: Manage bookings and guests.
-    * *Admins*: Access to sensitive reports and employee management.
+### Publish with GitHub Pages
 
-##  Technologies Used
-* **Language**: C#
-* **Framework**: .NET Framework (Windows Forms)
-* **Database**: Microsoft SQL Server (LocalDB/MDF)
-* **IDE**: Visual Studio
-* **Architecture**: Layered Architecture (Presentation, Business, Database/Data Layers)
+The workflow in .github/workflows/deploy-demo.yml publishes the docs folder when changes reach the master or main branch. In the GitHub repository, open **Settings → Pages** and set **Source** to **GitHub Actions**. After the workflow succeeds, GitHub Pages will show the published address in the repository settings.
 
-##  Getting Started
+For this repository, the expected address is:
 
-### Prerequisites
-* Visual Studio 2019 or later.
-* .NET Framework installed.
-* SQL Server (or LocalDB included with VS).
+<https://dichabam.github.io/Phumla-Kamnandi-GRP-12/>
 
-### Installation
-1.  **Clone the repository** (or extract the zip file).
-2.  **Open the Solution**:
-    * Navigate to the folder and double-click `Phumla Kamnandi GRP-12.sln` to open in Visual Studio.
-3.  **Restore Packages**:
-    * Right-click the solution in Solution Explorer and select "Restore NuGet Packages".
-4.  **Database Setup**:
-    * Ensure the `PhumlaKamnandiDB.mdf` file is in the correct directory.
-    * If necessary, update the connection string in `App.config` to point to your local instance.
-5.  **Run the Application**:
-    * Press `F5` or click **Start**.
-6.  **Note**:
-    * the mdf file does not work well with git so therefore try to make sure it is there but do not be shocked if initially it is not there.
+### Project team
 
+- Dichaba Mofokeng
+- Khumiso Motata
+- Simon Baraka
+- Rearabilwe Kgokong
 
-##  Team Members (Group 12)
-
-* **Dichaba Mofokeng** (MFKDIC001)
-* **Khumiso Motata** (MTTKAG001)
-* **Simon Baraka** (LMDSIM001)
-* **Rearabilwe Kgokong** (KGKREA001)
-
----
-*Semester Project - Information Systems*
-*.Received 82% for the practical*
-
-
-
-
-
-
----
-*Note the project contains some error dues to rushed implementation*
+Semester project for Information Systems.

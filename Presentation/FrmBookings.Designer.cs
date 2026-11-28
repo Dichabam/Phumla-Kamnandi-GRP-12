@@ -80,8 +80,8 @@
             this.ShowdataGridView.RowHeadersWidth = 51;
             this.ShowdataGridView.RowTemplate.Height = 24;
             this.ShowdataGridView.Size = new System.Drawing.Size(844, 236);
+            this.ShowdataGridView.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             this.ShowdataGridView.TabIndex = 27;
-            this.ShowdataGridView.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dataGridView1_CellContentClick);
             //this.ShowdataGridView.CellFormatting += new System.Windows.Forms.DataGridViewCellFormattingEventHandler(this.ShowdataGridView_CellFormatting);
             this.ShowdataGridView.CellValueChanged += new System.Windows.Forms.DataGridViewCellEventHandler(this.ShowdataGridView_CellValueChanged);
             this.ShowdataGridView.DataError += new System.Windows.Forms.DataGridViewDataErrorEventHandler(this.ShowdataGridView_DataError);
@@ -229,7 +229,6 @@
             this.YesNoComboBox.Name = "YesNoComboBox";
             this.YesNoComboBox.Size = new System.Drawing.Size(140, 36);
             this.YesNoComboBox.TabIndex = 70;
-            this.YesNoComboBox.SelectedIndexChanged += new System.EventHandler(this.YesNoComboBox_SelectedIndexChanged);
             // 
             // NameTextBox
             // 
@@ -250,7 +249,6 @@
             this.NameTextBox.SelectedText = "";
             this.NameTextBox.Size = new System.Drawing.Size(277, 33);
             this.NameTextBox.TabIndex = 71;
-            this.NameTextBox.TextChanged += new System.EventHandler(this.NameTextBox_TextChanged);
             // 
             // emailtextbox
             // 
@@ -271,7 +269,6 @@
             this.emailtextbox.SelectedText = "";
             this.emailtextbox.Size = new System.Drawing.Size(426, 33);
             this.emailtextbox.TabIndex = 71;
-            this.emailtextbox.TextChanged += new System.EventHandler(this.emailtextbox_TextChanged);
             // 
             // surnametextbox
             // 
@@ -292,7 +289,6 @@
             this.surnametextbox.SelectedText = "";
             this.surnametextbox.Size = new System.Drawing.Size(229, 33);
             this.surnametextbox.TabIndex = 71;
-            this.surnametextbox.TextChanged += new System.EventHandler(this.surnametextBox_TextChanged);
             // 
             // phonetextbox
             // 
@@ -313,7 +309,6 @@
             this.phonetextbox.SelectedText = "";
             this.phonetextbox.Size = new System.Drawing.Size(229, 33);
             this.phonetextbox.TabIndex = 71;
-            this.phonetextbox.TextChanged += new System.EventHandler(this.phoneNumberTextbox_TextChanged);
             // 
             // addresstextbox
             // 
@@ -334,7 +329,6 @@
             this.addresstextbox.SelectedText = "";
             this.addresstextbox.Size = new System.Drawing.Size(319, 33);
             this.addresstextbox.TabIndex = 71;
-            this.addresstextbox.TextChanged += new System.EventHandler(this.addresstextbox_TextChanged);
             // 
             // adultstextbox
             // 
@@ -355,7 +349,6 @@
             this.adultstextbox.SelectedText = "";
             this.adultstextbox.Size = new System.Drawing.Size(104, 33);
             this.adultstextbox.TabIndex = 71;
-            this.adultstextbox.TextChanged += new System.EventHandler(this.adultstextbox_TextChanged);
             // 
             // childrentextbox
             // 
@@ -376,7 +369,6 @@
             this.childrentextbox.SelectedText = "";
             this.childrentextbox.Size = new System.Drawing.Size(104, 33);
             this.childrentextbox.TabIndex = 71;
-            this.childrentextbox.TextChanged += new System.EventHandler(this.childrentextbox_TextChanged);
             // 
             // specialrequestTextbox
             // 
@@ -397,7 +389,6 @@
             this.specialrequestTextbox.SelectedText = "";
             this.specialrequestTextbox.Size = new System.Drawing.Size(241, 33);
             this.specialrequestTextbox.TabIndex = 71;
-            this.specialrequestTextbox.TextChanged += new System.EventHandler(this.specialrequestTextbox_TextChanged);
             // 
             // creditTextbox
             // 
@@ -418,7 +409,6 @@
             this.creditTextbox.SelectedText = "";
             this.creditTextbox.Size = new System.Drawing.Size(362, 33);
             this.creditTextbox.TabIndex = 71;
-            this.creditTextbox.TextChanged += new System.EventHandler(this.creditTextbox_TextChanged);
             // 
             // CheckInLabel
             // 
@@ -561,7 +551,6 @@
             this.guna2TextBox1.SelectedText = "";
             this.guna2TextBox1.Size = new System.Drawing.Size(229, 33);
             this.guna2TextBox1.TabIndex = 71;
-            this.guna2TextBox1.TextChanged += new System.EventHandler(this.phoneNumberTextbox_TextChanged);
             // 
             // IdNumLabel
             // 
@@ -578,7 +567,7 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.AutoSize = true;
+            this.AutoSize = false;
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(46)))), ((int)(((byte)(51)))), ((int)(((byte)(73)))));
             this.ClientSize = new System.Drawing.Size(954, 709);
             this.Controls.Add(this.checkoutdp);

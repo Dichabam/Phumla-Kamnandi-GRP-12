@@ -9,6 +9,7 @@
 
 using Phumla_Kamnandi_GRP_12.Properties;
 using Phumla_Kamnandi_GRP_12.Business.Entities;
+using Phumla_Kamnandi_GRP_12.Business.Enums;
 using System;
 using System.Data;
 using System.Data.SqlClient;
@@ -75,11 +76,21 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
                     DataTable dt = new DataTable();
                     adapter.Fill(dt);
 
+                    dt.Columns.Add("StatusSearch", typeof(string));
+                    dt.Columns.Add("PaymentStatusSearch", typeof(string));
+                    foreach (DataRow row in dt.Rows)
+                    {
+                        row["StatusSearch"] = ((BookingStatus)Convert.ToInt32(row["Status"])).ToString();
+                        row["PaymentStatusSearch"] = ((PaymentStatus)Convert.ToInt32(row["PaymentStatus"])).ToString();
+                    }
+
                     ShowdataGridView.DataSource = dt;
 
                 
                     if (ShowdataGridView.Columns.Contains("GuestId"))
                         ShowdataGridView.Columns["GuestId"].Visible = false;
+                    ShowdataGridView.Columns["StatusSearch"].Visible = false;
+                    ShowdataGridView.Columns["PaymentStatusSearch"].Visible = false;
 
                 
                     if (ShowdataGridView.Columns.Contains("TotalAmount"))
@@ -112,19 +123,14 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
                     var statusMapping = new DataTable();
                     statusMapping.Columns.Add("Id", typeof(int));
                     statusMapping.Columns.Add("Name", typeof(string));
-                    statusMapping.Rows.Add(0, "Unconfirmed");
-                    statusMapping.Rows.Add(1, "Confirmed");
-                    statusMapping.Rows.Add(2, "Cancelled");
-                    statusMapping.Rows.Add(3, "Completed");
-                    statusMapping.Rows.Add(4, "NoShow");
+                    foreach (BookingStatus status in Enum.GetValues(typeof(BookingStatus)))
+                        statusMapping.Rows.Add((int)status, status.ToString());
 
                     var paymentMapping = new DataTable();
                     paymentMapping.Columns.Add("Id", typeof(int));
                     paymentMapping.Columns.Add("Name", typeof(string));
-                    paymentMapping.Rows.Add(0, "Pending");
-                    paymentMapping.Rows.Add(1, "Paid");
-                    paymentMapping.Rows.Add(2, "Refunded");
-                    paymentMapping.Rows.Add(3, "Failed");
+                    foreach (PaymentStatus status in Enum.GetValues(typeof(PaymentStatus)))
+                        paymentMapping.Rows.Add((int)status, status.ToString());
 
                   
                     if (ShowdataGridView.Columns.Contains("Status"))
@@ -182,31 +188,69 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
        
         private void ShowdataGridView_CellValueChanged(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0) return;
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
 
             var row = ShowdataGridView.Rows[e.RowIndex];
-            string bookingRef = row.Cells["BookingReference"].Value.ToString();
-            decimal depositPaid = row.Cells["DepositPaid"].Value != DBNull.Value
-                ? Convert.ToDecimal(row.Cells["DepositPaid"].Value)
-                : 0;
-            int status = row.Cells["Status"].Value != null ? Convert.ToInt32(row.Cells["Status"].Value) : 0;
-            int paymentStatus = row.Cells["PaymentStatus"].Value != null ? Convert.ToInt32(row.Cells["PaymentStatus"].Value) : 0;
+            if (row.IsNewRow || row.Cells["BookingReference"].Value == null) return;
 
-            using (var connection = new SqlConnection(connectionString))
+            try
             {
-                string updateQuery = @"
-            UPDATE Booking
-            SET DepositPaid=@DepositPaid, Status=@Status, PaymentStatus=@PaymentStatus
-            WHERE BookingReference=@BookingReference";
+                string bookingRef = row.Cells["BookingReference"].Value.ToString();
+                object depositValue = row.Cells["DepositPaid"].Value;
+                object requiredValue = row.Cells["DepositAmount"].Value;
+                object totalValue = row.Cells["TotalAmount"].Value;
+                decimal depositPaid = depositValue == null || depositValue == DBNull.Value ? 0m : Convert.ToDecimal(depositValue);
+                decimal depositRequired = requiredValue == null || requiredValue == DBNull.Value ? 0m : Convert.ToDecimal(requiredValue);
+                decimal totalAmount = totalValue == null || totalValue == DBNull.Value ? 0m : Convert.ToDecimal(totalValue);
+                int status = Convert.ToInt32(row.Cells["Status"].Value ?? (int)BookingStatus.Unconfirmed);
+                int paymentStatus = Convert.ToInt32(row.Cells["PaymentStatus"].Value ?? (int)PaymentStatus.Pending);
 
-                SqlCommand cmd = new SqlCommand(updateQuery, connection);
-                cmd.Parameters.AddWithValue("@DepositPaid", depositPaid);
-                cmd.Parameters.AddWithValue("@Status", status);
-                cmd.Parameters.AddWithValue("@PaymentStatus", paymentStatus);
-                cmd.Parameters.AddWithValue("@BookingReference", bookingRef);
+                if (status == (int)BookingStatus.Cancelled)
+                {
+                    DialogResult cancelResult = MessageBox.Show(
+                        $"Are you sure you want to cancel booking {bookingRef}?",
+                        "Confirm Cancellation", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                    if (cancelResult == DialogResult.Yes && !_services.BookingService.CancelBooking(bookingRef))
+                        MessageBox.Show("The booking could not be cancelled.", "Cancellation Failed",
+                            MessageBoxButtons.OK, MessageBoxIcon.Error);
 
-                connection.Open();
-                cmd.ExecuteNonQuery();
+                    LoadBookingsGrid();
+                    return;
+                }
+
+                bool invalidPayment = depositPaid < 0 || depositPaid > totalAmount ||
+                    (paymentStatus == (int)PaymentStatus.Paid && depositPaid < depositRequired) ||
+                    (status == (int)BookingStatus.Confirmed &&
+                        (paymentStatus != (int)PaymentStatus.Paid || depositPaid < depositRequired)) ||
+                    (paymentStatus == (int)PaymentStatus.Refunded && status != (int)BookingStatus.Cancelled);
+
+                if (invalidPayment)
+                {
+                    MessageBox.Show("A booking needs a valid deposit before it can be marked as paid or confirmed.",
+                        "Invalid Booking Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    LoadBookingsGrid();
+                    return;
+                }
+
+                using (var connection = new SqlConnection(connectionString))
+                using (var command = new SqlCommand(@"
+                    UPDATE Booking
+                    SET DepositPaid = @DepositPaid, Status = @Status, PaymentStatus = @PaymentStatus
+                    WHERE BookingReference = @BookingReference", connection))
+                {
+                    command.Parameters.AddWithValue("@DepositPaid", depositPaid);
+                    command.Parameters.AddWithValue("@Status", status);
+                    command.Parameters.AddWithValue("@PaymentStatus", paymentStatus);
+                    command.Parameters.AddWithValue("@BookingReference", bookingRef);
+                    connection.Open();
+                    command.ExecuteNonQuery();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Could not save the booking update: {ex.Message}", "Update Failed",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                LoadBookingsGrid();
             }
         }
 
@@ -331,6 +375,15 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
             {
                 if (!ValidateInputs()) return;
 
+                var checkIn = checkindp.Value.Date;
+                var checkOut = checkoutdp.Value.Date;
+                if (_services.BookingService.GetAvailableRooms(checkIn, checkOut).Count == 0)
+                {
+                    MessageBox.Show("No rooms are available for the selected dates.", "No Availability",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
                 bool isExistingGuest = NameTextBox.ReadOnly;
                 Guest guest;
 
@@ -361,15 +414,6 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
                     }
                 }
 
-                if (!string.IsNullOrEmpty(creditTextbox.Text.Trim()) && creditTextbox.Text.Trim().Length >= 4)
-                {
-                    string lastFour = creditTextbox.Text.Trim();
-                    if (lastFour.Length > 4)
-                        lastFour = lastFour.Substring(lastFour.Length - 4);
-
-                    _services.GuestService.UpdateGuestCreditCard(guest.GuestId, lastFour);
-                }
-
                 int adults = int.Parse(adultstextbox.Text.Trim());
                 int children = string.IsNullOrEmpty(childrentextbox.Text) ? 0 : int.Parse(childrentextbox.Text.Trim());
                 bool singleOccupancy = YesNoComboBox.SelectedItem?.ToString() == "Yes";
@@ -383,17 +427,10 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
                     singleOccupancy,
                     specialrequestTextbox.Text.Trim()
                 );
-                var make_guest = guest = _services.GuestService.RegisterNewGuest(
-                            NameTextBox.Text.Trim(),
-                            surnametextbox.Text.Trim(),
-                            emailtextbox.Text.Trim(),
-                            phonetextbox.Text.Trim(),
-                            addresstextbox.Text.Trim(),
-                            guna2TextBox1.Text.Trim()
-                        );
 
                 if (result.Success)
                 {
+                    bool bookingConfirmed = false;
                     // Get the booking to find which room was assigned
                     var booking = _services.BookingService.GetBookingDetails(result.BookingReference);
 
@@ -409,15 +446,15 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
                         }
 
                         // Handle credit card and deposit
-                        if (!string.IsNullOrEmpty(creditTextbox.Text.Trim()) && creditTextbox.Text.Trim().Length >= 4)
+                        if (!string.IsNullOrEmpty(creditTextbox.Text.Trim()) && creditTextbox.Text.Trim().Length >= 13)
                         {
-                            bool confirmed = _services.BookingService.ConfirmBookingWithDeposit(
+                            bookingConfirmed = _services.BookingService.ConfirmBookingWithDeposit(
                                 result.BookingReference,
                                 result.DepositRequired,
                                 creditTextbox.Text.Trim()
                             );
 
-                            if (confirmed)
+                            if (bookingConfirmed)
                             {
                                 string lastFour = creditTextbox.Text.Trim();
                                 if (lastFour.Length > 4)
@@ -425,7 +462,6 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
 
                                 booking.SetCreditCardInfo(lastFour);
                                 _services.BookingRepository.Update(booking);
-                                _services.GuestRepository.Update(make_guest);
                             }
                         }
                     }
@@ -434,7 +470,7 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
 
                     DialogResult letterResult = MessageBox.Show(
                         confirmationLetter + "\n\nWould you like to save this confirmation letter?",
-                        "Booking Confirmed!",
+                        bookingConfirmed ? "Booking Confirmed!" : "Booking Created",
                         MessageBoxButtons.YesNo,
                         MessageBoxIcon.Information);
 
@@ -493,9 +529,16 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
                 MessageBox.Show("Please enter valid number of adults (minimum 1)", "Validation Error");
                 return false;
             }
-            if (!string.IsNullOrWhiteSpace(childrentextbox.Text) && !int.TryParse(childrentextbox.Text, out _))
+            int children = 0;
+            if (!string.IsNullOrWhiteSpace(childrentextbox.Text) &&
+                (!int.TryParse(childrentextbox.Text, out children) || children < 0))
             {
-                MessageBox.Show("Please enter valid number of children", "Validation Error");
+                MessageBox.Show("Please enter a valid number of children (zero or more)", "Validation Error");
+                return false;
+            }
+            if (adults > 4 || children > 4 - adults)
+            {
+                MessageBox.Show("A room can hold a maximum of four guests", "Validation Error");
                 return false;
             }
             if (checkindp.Value.Date < DateTime.Today)
@@ -542,14 +585,54 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
                     return;
                 }
 
+                Guest guestWithEmail = _services.GuestService.GetGuestByEmail(emailtextbox.Text.Trim());
+                if (guestWithEmail != null && guestWithEmail.GuestId != booking.GuestId)
+                {
+                    MessageBox.Show("That email address belongs to another guest.", "Duplicate Email",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                int adults = int.Parse(adultstextbox.Text.Trim());
+                int children = string.IsNullOrWhiteSpace(childrentextbox.Text)
+                    ? 0
+                    : int.Parse(childrentextbox.Text.Trim());
+                bool singleOccupancy = YesNoComboBox.SelectedItem?.ToString() == "Yes";
+
                 bool success = _services.BookingService.ChangeBooking(
                     selectedBookingRef,
                     checkindp.Value.Date,
-                    checkoutdp.Value.Date
+                    checkoutdp.Value.Date,
+                    adults,
+                    children,
+                    singleOccupancy,
+                    specialrequestTextbox.Text.Trim()
                 );
 
                 if (success)
                 {
+                    bool guestUpdated = _services.GuestService.UpdateGuestDetails(
+                        booking.GuestId,
+                        NameTextBox.Text.Trim(),
+                        surnametextbox.Text.Trim(),
+                        emailtextbox.Text.Trim(),
+                        phonetextbox.Text.Trim(),
+                        addresstextbox.Text.Trim(),
+                        guna2TextBox1.Text.Trim()
+                    );
+
+                    if (!guestUpdated)
+                    {
+                        MessageBox.Show("The booking dates, guest count and price were saved, but the guest contact details could not be updated.",
+                            "Guest Details Not Saved", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        LoadBookingsGrid();
+                        HideAllInputFields();
+                        ClearAllFields();
+                        isInUpdateMode = false;
+                        MakeBookingButton.Enabled = true;
+                        return;
+                    }
+
                    
                     string confirmationLetter = _services.BookingService.GenerateConfirmationLetter(selectedBookingRef);
 
@@ -655,6 +738,8 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
                 creditTextbox.Text = guest.CreditCardLastFourDigits ?? "";
 
                 ShowAllInputFields();
+                CreditCardlabel.Visible = false;
+                creditTextbox.Visible = false;
                 isInUpdateMode = true;
                 isInMakeBookingMode = false;
 
@@ -733,56 +818,33 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
             checkoutdp.MinDate = checkindp.Value.AddDays(1);
         }
 
-        private void checkoutdp_ValueChanged(object sender, EventArgs e) { }
-
         public void SearchBookings(string searchText)
         {
-            if (string.IsNullOrWhiteSpace(searchText))
-            {
-                LoadBookingsGrid();
-                return;
-            }
-
             try
             {
                 DataTable dt = (DataTable)ShowdataGridView.DataSource;
-                if (dt != null)
+                if (dt == null) return;
+
+                if (string.IsNullOrWhiteSpace(searchText))
                 {
-                  
-                    string safeSearch = searchText.Replace("'", "''");
-
-                    string filter = $"BookingReference LIKE '%{safeSearch}%'";
-
-                    if (dt.Columns.Contains("GuestName"))
-                        filter += $" OR GuestName LIKE '%{safeSearch}%'";
-                    if (dt.Columns.Contains("GuestEmail"))
-                        filter += $" OR GuestEmail LIKE '%{safeSearch}%'";
-
-                  
-                    if (dt.Columns.Contains("Status"))
-                        filter += $" OR CONVERT(Status, 'System.String') LIKE '%{safeSearch}%'";
-
-                 
-                    if (dt.Columns.Contains("RoomNumber"))
-                        filter += $" OR CONVERT(RoomNumber, 'System.String') LIKE '%{safeSearch}%'";
-
-                    dt.DefaultView.RowFilter = filter;
-
-                  
-                    foreach (DataGridViewRow row in ShowdataGridView.Rows)
-                    {
-                        bool matchFound = false;
-                        foreach (DataGridViewCell cell in row.Cells)
-                        {
-                            if (cell.Value != null && cell.Value.ToString().ToLower().Contains(searchText.ToLower()))
-                            {
-                                matchFound = true;
-                                break;
-                            }
-                        }
-                        row.DefaultCellStyle.BackColor = matchFound ? Color.LightYellow : Color.White;
-                    }
+                    dt.DefaultView.RowFilter = string.Empty;
+                    return;
                 }
+
+                string pattern = searchText.Trim()
+                    .Replace("'", "''")
+                    .Replace("[", "[[]")
+                    .Replace("]", "[]]")
+                    .Replace("%", "[%]")
+                    .Replace("*", "[*]");
+
+                dt.DefaultView.RowFilter =
+                    $"BookingReference LIKE '%{pattern}%' OR " +
+                    $"GuestName LIKE '%{pattern}%' OR " +
+                    $"GuestEmail LIKE '%{pattern}%' OR " +
+                    $"StatusSearch LIKE '%{pattern}%' OR " +
+                    $"PaymentStatusSearch LIKE '%{pattern}%' OR " +
+                    $"CONVERT(RoomNumber, 'System.String') LIKE '%{pattern}%'";
             }
             catch (Exception ex)
             {
@@ -790,20 +852,6 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
-
-        #region irrelevant things
-        private void dataGridView1_CellContentClick(object sender, DataGridViewCellEventArgs e) { }
-        private void NameTextBox_TextChanged(object sender, EventArgs e) { }
-        private void surnametextBox_TextChanged(object sender, EventArgs e) { }
-        private void emailtextbox_TextChanged(object sender, EventArgs e) { }
-        private void phoneNumberTextbox_TextChanged(object sender, EventArgs e) { }
-        private void addresstextbox_TextChanged(object sender, EventArgs e) { }
-        private void adultstextbox_TextChanged(object sender, EventArgs e) { }
-        private void childrentextbox_TextChanged(object sender, EventArgs e) { }
-        private void specialrequestTextbox_TextChanged(object sender, EventArgs e) { }
-        private void creditTextbox_TextChanged(object sender, EventArgs e) { }
-        private void YesNoComboBox_SelectedIndexChanged(object sender, EventArgs e) { }
-        #endregion
 
         public void StartNewGuestBooking()
         {

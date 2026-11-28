@@ -88,10 +88,11 @@ namespace Phumla_Kamnandi_GRP_12.Business.Entities
             DepositDueDate = newCheckIn.AddDays(-14);
         }
 
-        public void UpdateGuestCount(int adults, int children)
+        public void UpdateGuestCount(int adults, int children, bool singleOccupancy)
         {
             NumberOfAdults = adults;
             NumberOfChildren = children;
+            IsSingleOccupancy = singleOccupancy;
         }
 
         public void SetCreditCardInfo(string lastFourDigits)

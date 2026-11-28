@@ -9,30 +9,27 @@
 
 using System;
 using System.Drawing;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace Phumla_Kamnandi_GRP_12.Presentation
 {
     public partial class Dashboard : Form
     {
-        [DllImport("Gdi32.dll", EntryPoint = "CreateRoundRectRgn")]
-        private static extern IntPtr CreateRountRectRgn(
-            int nLeftRect, int nTopRect, int nRightRect, int nBottomRect,
-            int nWidthEllipse, int nHeightEllipse
-        );
-
         private ServiceLocator _services;
         private FrmRooms _currentRoomsForm;
         private FrmGuests _currentGuestsForm;
         private FrmBookings _currentBookingsForm;
         private Form _currentForm; 
+        private bool _isFullscreen;
+        private bool _wasMaximized;
+        private Rectangle _windowedBounds;
 
         public Dashboard()
         {
             InitializeComponent();
             _services = ServiceLocator.Instance;
-            Region = System.Drawing.Region.FromHrgn(CreateRountRectRgn(0, 0, Width, Height, 25, 25));
+            KeyPreview = true;
+            KeyDown += Dashboard_KeyDown;
 
             SetupUserInterface();
 
@@ -179,6 +176,40 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
         {
             Application.Exit();
         }
+
+        private void Dashboard_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.F11)
+            {
+                ToggleFullscreen();
+                e.Handled = true;
+            }
+            else if (e.KeyCode == Keys.Escape && _isFullscreen)
+            {
+                ToggleFullscreen();
+                e.Handled = true;
+            }
+        }
+
+        private void ToggleFullscreen()
+        {
+            if (_isFullscreen)
+            {
+                FormBorderStyle = FormBorderStyle.Sizable;
+                Bounds = _windowedBounds;
+                if (_wasMaximized)
+                    WindowState = FormWindowState.Maximized;
+                _isFullscreen = false;
+                return;
+            }
+
+            _windowedBounds = RestoreBounds;
+            _wasMaximized = WindowState == FormWindowState.Maximized;
+            WindowState = FormWindowState.Normal;
+            FormBorderStyle = FormBorderStyle.None;
+            Bounds = Screen.FromControl(this).Bounds;
+            _isFullscreen = true;
+        }
         #endregion
 
         #region Button Leave Events
@@ -218,19 +249,18 @@ namespace Phumla_Kamnandi_GRP_12.Presentation
         }
         #endregion
 
-        #region Label Clicks
-        private void WelcomLabel_Click(object sender, EventArgs e) { }
-        private void lblTitle_Click(object sender, EventArgs e) { }
-        private void PnlFormLoader_Paint(object sender, PaintEventArgs e) { }
-        #endregion
-
         #region Helper Methods
         private void LoadForm(Form form)
         {
             this.PnlFormLoader.Controls.Clear();
+            if (_currentForm != null)
+            {
+                _currentForm.Dispose();
+                _currentForm = null;
+            }
+
             form.Dock = DockStyle.Fill;
             form.TopLevel = false;
-            form.TopMost = true;
             form.FormBorderStyle = FormBorderStyle.None;
             this.PnlFormLoader.Controls.Add(form);
             form.Show();

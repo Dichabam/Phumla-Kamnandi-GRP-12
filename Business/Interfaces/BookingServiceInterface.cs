@@ -17,6 +17,8 @@ namespace Phumla_Kamnandi_GRP_12.Business.Interfaces
         BookingResult MakeBooking(string guestId, DateTime checkIn, DateTime checkOut,
             int adults, int children, bool singleOccupancy, string specialRequests = null);
         bool ChangeBooking(string bookingRef, DateTime newCheckIn, DateTime newCheckOut);
+        bool ChangeBooking(string bookingRef, DateTime newCheckIn, DateTime newCheckOut,
+            int adults, int children, bool singleOccupancy, string specialRequests);
         bool CancelBooking(string bookingRef);
         Booking GetBookingDetails(string bookingRef);
         bool ConfirmBookingWithDeposit(string bookingRef, decimal depositAmount, string creditCardNumber = null);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
 using Phumla_Kamnandi_GRP_12.Business.Entities;
+using Phumla_Kamnandi_GRP_12.Business.Enums;
 using Phumla_Kamnandi_GRP_12.Business.Interfaces;
 using Phumla_Kamnandi_GRP_12.Properties;
 
@@ -40,14 +41,16 @@ namespace Phumla_Kamnandi_GRP_12.Database
             using var cn = new SqlConnection(connectionString);
             var cmd = new SqlCommand(@"
                 SELECT r.* FROM Room r
-                WHERE r.IsAvailable = 1 AND NOT EXISTS (
+                WHERE NOT EXISTS (
                     SELECT 1 FROM Booking b
                     WHERE b.RoomNumber = r.RoomNumber
-                      AND b.Status != 2 -- Exclude cancelled
-                      AND @date BETWEEN b.CheckInDate AND b.CheckOutDate
+                      AND b.Status != @cancelled
+                      AND b.CheckInDate <= @date
+                      AND b.CheckOutDate > @date
                 )", cn);
 
             cmd.Parameters.AddWithValue("@date", date);
+            cmd.Parameters.AddWithValue("@cancelled", (int)BookingStatus.Cancelled);
             cn.Open();
             using var reader = cmd.ExecuteReader();
             while (reader.Read())

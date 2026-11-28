@@ -55,19 +55,8 @@ namespace Phumla_Kamnandi_GRP_12.Business.Entities
 
         public void UpdateName(string firstName, string lastName)
         {
-            
-            var firstNameProp = typeof(Guest).GetProperty("FirstName");
-            var lastNameProp = typeof(Guest).GetProperty("LastName");
-
-            if (!string.IsNullOrEmpty(firstName) && firstNameProp != null)
-            {
-                firstNameProp.SetValue(this, firstName);
-            }
-
-            if (!string.IsNullOrEmpty(lastName) && lastNameProp != null)
-            {
-                lastNameProp.SetValue(this, lastName);
-            }
+            if (!string.IsNullOrWhiteSpace(firstName)) FirstName = firstName.Trim();
+            if (!string.IsNullOrWhiteSpace(lastName)) LastName = lastName.Trim();
         }
     }
 }

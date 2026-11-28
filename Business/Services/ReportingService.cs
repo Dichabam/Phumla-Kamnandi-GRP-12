@@ -7,6 +7,7 @@
  * Khumiso Motata, MTTKAG001 
  */
 using Phumla_Kamnandi_GRP_12.Business.Entities;
+using Phumla_Kamnandi_GRP_12.Business.Enums;
 using Phumla_Kamnandi_GRP_12.Business.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -67,7 +68,9 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
         //Revenue report generation
         public RevenueReport GenerateRevenueReport(DateTime startDate, DateTime endDate)
         {
-            var bookings = _bookingRepository.GetByDateRange(startDate, endDate);
+            var bookings = _bookingRepository.GetByDateRange(startDate, endDate)
+                .Where(booking => booking.Status != BookingStatus.Cancelled)
+                .ToList();
 
             var report = new RevenueReport
             {
@@ -75,7 +78,9 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
                 EndDate = endDate,
                 TotalBookings = bookings.Count,
                 TotalRevenue = bookings.Sum(b => b.TotalAmount),
-                TotalDepositsReceived = bookings.Sum(b => b.DepositPaid),
+                TotalDepositsReceived = bookings
+                    .Where(booking => booking.PaymentStatus == PaymentStatus.Paid)
+                    .Sum(booking => booking.DepositPaid),
                 AverageBookingValue = bookings.Any() ? bookings.Average(b => b.TotalAmount) : 0
             };
 

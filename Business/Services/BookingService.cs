@@ -25,16 +25,34 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
         public BookingService(BookingRepositoryInterface bookingRepo, GuestRepositoryInterface guestRepo,
                             RoomRepositoryInterface roomRepo, PricingServiceInterface pricingService)
         {
-            _bookingRepository = bookingRepo;
-            _guestRepository = guestRepo;
-            _roomRepository = roomRepo;
-            _pricingService = pricingService;
+            _bookingRepository = bookingRepo ?? throw new ArgumentNullException(nameof(bookingRepo));
+            _guestRepository = guestRepo ?? throw new ArgumentNullException(nameof(guestRepo));
+            _roomRepository = roomRepo ?? throw new ArgumentNullException(nameof(roomRepo));
+            _pricingService = pricingService ?? throw new ArgumentNullException(nameof(pricingService));
         }
 
         public BookingResult MakeBooking(string guestId, DateTime checkIn, DateTime checkOut,
             int adults, int children, bool singleOccupancy, string specialRequests = null)
         {
-         
+            checkIn = checkIn.Date;
+            checkOut = checkOut.Date;
+
+            if (string.IsNullOrWhiteSpace(guestId))
+                return new BookingResult { Success = false, Message = "Guest is required" };
+
+            if (checkIn.Date < DateTime.Today)
+                return new BookingResult { Success = false, Message = "Cannot book dates in the past" };
+
+            if (checkIn.Date >= checkOut.Date)
+                return new BookingResult { Success = false, Message = "Check-out must be after check-in" };
+
+            if (adults < 1 || adults > 4 || children < 0)
+                return new BookingResult { Success = false, Message = "Enter at least one adult and a valid number of children" };
+
+            if (children > 4 - adults)
+                return new BookingResult { Success = false, Message = "Maximum 4 guests per room" };
+
+            int totalGuests = adults + children;
             var guest = _guestRepository.GetById(guestId);
             if (guest == null)
                 return new BookingResult { Success = false, Message = "Guest not found" };
@@ -42,23 +60,7 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
             if (!guest.IsInGoodStanding)
                 return new BookingResult { Success = false, Message = "Guest account has outstanding issues" };
 
-        
-            if (checkIn >= checkOut)
-                return new BookingResult { Success = false, Message = "Check-out must be after check-in" };
-
-            if (checkIn < DateTime.Today)
-                return new BookingResult { Success = false, Message = "Cannot book dates in the past" };
-
-          
-            int totalGuests = adults + children;
-            if (totalGuests > 4)
-                return new BookingResult { Success = false, Message = "Maximum 4 guests per room" };
-
-            if (adults == 0)
-                return new BookingResult { Success = false, Message = "At least one adult required" };
-
-
-            var availableRoom = FindAvailableRoom(checkIn, checkOut);
+            var availableRoom = FindAvailableRoom(checkIn, checkOut, totalGuests);
             if (availableRoom == null)
                 return new BookingResult { Success = false, Message = "No rooms available for selected dates" };
 
@@ -75,7 +77,7 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
             _bookingRepository.Add(booking);
 
 
-            UpdateRoomAvailability(availableRoom.RoomNumber, checkIn, checkOut);
+            UpdateRoomAvailability(availableRoom.RoomNumber);
 
             return new BookingResult
             {
@@ -90,48 +92,61 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
         public bool ChangeBooking(string bookingRef, DateTime newCheckIn, DateTime newCheckOut)
         {
             var booking = _bookingRepository.GetByReference(bookingRef);
-            if (booking == null || booking.Status == BookingStatus.Cancelled)
+            if (booking == null)
                 return false;
 
-            if (newCheckIn >= newCheckOut || newCheckIn < DateTime.Today)
+            return ChangeBooking(bookingRef, newCheckIn, newCheckOut, booking.NumberOfAdults,
+                booking.NumberOfChildren, booking.IsSingleOccupancy, booking.SpecialRequests);
+        }
+
+        public bool ChangeBooking(string bookingRef, DateTime newCheckIn, DateTime newCheckOut,
+            int adults, int children, bool singleOccupancy, string specialRequests)
+        {
+            var booking = _bookingRepository.GetByReference(bookingRef);
+            if (booking == null ||
+                (booking.Status != BookingStatus.Unconfirmed && booking.Status != BookingStatus.Confirmed))
                 return false;
+
+            if (newCheckIn.Date < DateTime.Today || newCheckIn.Date >= newCheckOut.Date ||
+                adults < 1 || adults > 4 || children < 0 || children > 4 - adults)
+                return false;
+
+            newCheckIn = newCheckIn.Date;
+            newCheckOut = newCheckOut.Date;
 
             int oldRoomNumber = booking.RoomNumber;
-            DateTime oldCheckIn = booking.CheckInDate;
-            DateTime oldCheckOut = booking.CheckOutDate;
+            int totalGuests = adults + children;
 
-          
-            bool currentRoomAvailable = _bookingRepository.RoomAvailableForDates(
-                booking.RoomNumber, newCheckIn, newCheckOut, bookingRef);
+            var currentRoom = _roomRepository.GetByNumber(booking.RoomNumber);
+            bool currentRoomAvailable = currentRoom != null && currentRoom.MaxOccupancy >= totalGuests &&
+                _bookingRepository.RoomAvailableForDates(booking.RoomNumber, newCheckIn, newCheckOut, bookingRef);
 
             if (!currentRoomAvailable)
             {
-                var newRoom = FindAvailableRoom(newCheckIn, newCheckOut);
+                var newRoom = FindAvailableRoom(newCheckIn, newCheckOut, totalGuests);
                 if (newRoom == null) return false;
                 booking.RoomNumber = newRoom.RoomNumber;
             }
 
-            booking.UpdateDates(newCheckIn, newCheckOut);
+            booking.UpdateDates(newCheckIn.Date, newCheckOut.Date);
+            booking.UpdateGuestCount(adults, children, singleOccupancy);
+            booking.SpecialRequests = specialRequests ?? string.Empty;
 
-      
-            decimal newAmount = _pricingService.CalculateTotalAmount(newCheckIn, newCheckOut,
-                booking.NumberOfAdults, 0, booking.NumberOfChildren, booking.IsSingleOccupancy);
+            decimal newAmount = _pricingService.CalculateTotalAmount(newCheckIn.Date, newCheckOut.Date,
+                adults, 0, children, singleOccupancy);
             booking.SetTotalAmount(newAmount);
 
-            if (booking.Status == BookingStatus.Confirmed && newAmount != booking.TotalAmount)
+            if (booking.Status == BookingStatus.Confirmed && booking.DepositPaid < booking.DepositAmount)
             {
-                decimal newDepositRequired = newAmount * 0.10m;
-                if (newDepositRequired > booking.DepositPaid)
-                {
-                    booking.Status = BookingStatus.Unconfirmed;
-                }
+                booking.Status = BookingStatus.Unconfirmed;
+                booking.PaymentStatus = PaymentStatus.Pending;
             }
 
             _bookingRepository.Update(booking);
 
         
-            UpdateRoomAvailability(oldRoomNumber, oldCheckIn, oldCheckOut);
-            UpdateRoomAvailability(booking.RoomNumber, newCheckIn, newCheckOut);
+            UpdateRoomAvailability(oldRoomNumber);
+            UpdateRoomAvailability(booking.RoomNumber);
 
             return true;
         }
@@ -139,19 +154,18 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
         public bool CancelBooking(string bookingRef)
         {
             var booking = _bookingRepository.GetByReference(bookingRef);
-            if (booking == null || booking.Status == BookingStatus.Cancelled)
+            if (booking == null || booking.Status == BookingStatus.Cancelled ||
+                booking.Status == BookingStatus.Completed || booking.Status == BookingStatus.NoShow)
                 return false;
 
          
             int roomNumber = booking.RoomNumber;
-            DateTime checkIn = booking.CheckInDate;
-            DateTime checkOut = booking.CheckOutDate;
 
             booking.CancelBooking();
             _bookingRepository.Update(booking);
 
        
-            UpdateRoomAvailability(roomNumber, checkIn, checkOut);
+            UpdateRoomAvailability(roomNumber);
 
             return true;
         }
@@ -163,6 +177,12 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
 
         public List<Room> GetAvailableRooms(DateTime checkIn, DateTime checkOut)
         {
+            if (checkIn.Date < DateTime.Today || checkIn.Date >= checkOut.Date)
+                return new List<Room>();
+
+            checkIn = checkIn.Date;
+            checkOut = checkOut.Date;
+
             var allRooms = _roomRepository.GetAll();
             var availableRooms = new List<Room>();
 
@@ -177,41 +197,44 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
             return availableRooms;
         }
 
-        private Room FindAvailableRoom(DateTime checkIn, DateTime checkOut)
+        private Room FindAvailableRoom(DateTime checkIn, DateTime checkOut, int requestedGuests)
         {
             var availableRooms = GetAvailableRooms(checkIn, checkOut);
-            return availableRooms.FirstOrDefault();
+            return availableRooms.FirstOrDefault(room => room.MaxOccupancy >= requestedGuests);
         }
 
         public bool ConfirmBookingWithDeposit(string bookingRef, decimal depositAmount, string creditCardNumber = null)
         {
             var booking = _bookingRepository.GetByReference(bookingRef);
-            if (booking == null)
+            if (booking == null || booking.Status != BookingStatus.Unconfirmed)
                 return false;
 
             if (depositAmount < booking.DepositAmount)
                 return false;
 
-            if (!string.IsNullOrEmpty(creditCardNumber) && creditCardNumber.Length >= 4)
-            {
-                var guest = _guestRepository.GetById(booking.GuestId);
-                if (guest != null)
-                {
-                    string lastFourDigits = creditCardNumber.Substring(creditCardNumber.Length - 4);
-                    guest.UpdateCreditCard(lastFourDigits);
-                    _guestRepository.Update(guest);
-                }
-            }
+            if (depositAmount > booking.TotalAmount - booking.DepositPaid)
+                return false;
 
             bool paymentVerified = SimulatePaymentVerification(creditCardNumber, depositAmount);
 
             if (paymentVerified)
             {
+                if (!string.IsNullOrEmpty(creditCardNumber) && creditCardNumber.Length >= 4)
+                {
+                    var guest = _guestRepository.GetById(booking.GuestId);
+                    if (guest != null)
+                    {
+                        string lastFourDigits = creditCardNumber.Substring(creditCardNumber.Length - 4);
+                        guest.UpdateCreditCard(lastFourDigits);
+                        _guestRepository.Update(guest);
+                    }
+                }
+
                 booking.ConfirmBooking(depositAmount);
                 _bookingRepository.Update(booking);
 
          
-                UpdateRoomAvailability(booking.RoomNumber, booking.CheckInDate, booking.CheckOutDate);
+                UpdateRoomAvailability(booking.RoomNumber);
 
                 return true;
             }
@@ -268,7 +291,7 @@ namespace Phumla_Kamnandi_GRP_12.Business.Services
         /// This method checks if a room should be marked as available or unavailable
         /// based on active bookings for today
         /// </summary>
-        private void UpdateRoomAvailability(int roomNumber, DateTime checkIn, DateTime checkOut)
+        private void UpdateRoomAvailability(int roomNumber)
         {
             try
             {
